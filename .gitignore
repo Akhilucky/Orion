@@ -1,0 +1,53 @@
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+*.whl
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# ── Node / Frontend ──────────────────────────────────────
+node_modules/
+.next/
+out/
+.turbo/
+
+# ── IDE ──────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ── Environment & Secrets ────────────────────────────────
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ── Docker ───────────────────────────────────────────────
+docker-compose.override.yml
+
+# ── Testing / Coverage ──────────────────────────────────
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# ── Misc ────────────────────────────────────────────────
+*.log
+*.sqlite3
+tmp/
+
+# ── Project-specific ────────────────────────────────────
+claude.md

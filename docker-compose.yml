@@ -1,0 +1,113 @@
+# ═══════════════════════════════════════════════════════════════════
+# Obsidian — AI Control Plane for MCP Orchestration
+# Docker Compose — Full development stack
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+  # ── PostgreSQL + pgvector ──────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: obsidian-postgres
+    environment:
+      POSTGRES_DB: obsidian
+      POSTGRES_USER: obsidian
+      POSTGRES_PASSWORD: obsidian
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obsidian"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Redis (caching + rate limiting) ────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: obsidian-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Obsidian Backend API ───────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: obsidian-api
+    ports:
+      - "8000:8000"
+    environment:
+      OBSIDIAN_DATABASE_URL: postgresql+asyncpg://obsidian:obsidian@postgres:5432/obsidian
+      OBSIDIAN_REDIS_URL: redis://redis:6379/0
+      OBSIDIAN_ENVIRONMENT: development
+      OBSIDIAN_DEBUG: "true"
+      OBSIDIAN_OTEL_EXPORTER_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app  # Hot-reload in dev
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+    restart: unless-stopped
+
+  # ── OPA (Policy Engine) ───────────────────────────────────────
+  opa:
+    image: openpolicyagent/opa:latest-static
+    container_name: obsidian-opa
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./scripts/opa-policies:/policies
+    command:
+      - "run"
+      - "--server"
+      - "--addr=0.0.0.0:8181"
+      - "/policies"
+    restart: unless-stopped
+
+  # ── OpenTelemetry Collector ────────────────────────────────────
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: obsidian-otel
+    ports:
+      - "4317:4317"   # gRPC
+      - "4318:4318"   # HTTP
+      - "8888:8888"   # Metrics
+    volumes:
+      - ./scripts/otel-config.yaml:/etc/otelcol-contrib/config.yaml
+    restart: unless-stopped
+
+  # ── Frontend (Next.js) ────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: obsidian-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
