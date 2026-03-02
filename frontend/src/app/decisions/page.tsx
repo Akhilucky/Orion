@@ -1,6 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  GitCommitHorizontal,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  AlertTriangle,
+  Ban,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 
 interface Decision {
@@ -12,88 +23,100 @@ interface Decision {
   created_at: string;
 }
 
+const stagger = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.04 } },
+};
+const fadeUp = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+};
+
+const outcomeConfig: Record<string, { icon: React.ReactNode; variant: any }> = {
+  success: { icon: <CheckCircle2 className="w-3.5 h-3.5" />, variant: "success" },
+  failure: { icon: <XCircle className="w-3.5 h-3.5" />, variant: "destructive" },
+  pending: { icon: <Clock className="w-3.5 h-3.5" />, variant: "warning" },
+  timeout: { icon: <AlertTriangle className="w-3.5 h-3.5" />, variant: "warning" },
+  rejected: { icon: <Ban className="w-3.5 h-3.5" />, variant: "destructive" },
+};
+
 export default function DecisionsPage() {
   const [decisions, setDecisions] = useState<Decision[]>([]);
 
   useEffect(() => {
-    api.getDecisions(50).then((data) => setDecisions(data as Decision[])).catch(console.error);
+    api.getDecisions(50).then((data) => setDecisions(data as unknown as Decision[])).catch(console.error);
   }, []);
 
-  const outcomeStyle: Record<string, string> = {
-    success: "bg-green-100 text-green-800",
-    failure: "bg-red-100 text-red-800",
-    pending: "bg-yellow-100 text-yellow-800",
-    timeout: "bg-orange-100 text-orange-800",
-    rejected: "bg-red-100 text-red-700",
-  };
+  // Group by outcome for summary
+  const counts = decisions.reduce((acc, d) => {
+    acc[d.outcome] = (acc[d.outcome] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-obsidian-950">Routing Decisions</h1>
-        <p className="text-obsidian-600 mt-1">
-          History of all routing decisions with outcomes and traces
-        </p>
-      </div>
-
-      {decisions.length > 0 ? (
-        <div className="bg-white rounded-xl shadow-sm border border-obsidian-100 overflow-hidden">
-          <table className="min-w-full divide-y divide-obsidian-100">
-            <thead className="bg-obsidian-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-obsidian-600 uppercase">
-                  Query
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-obsidian-600 uppercase">
-                  Score
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-obsidian-600 uppercase">
-                  Outcome
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-obsidian-600 uppercase">
-                  Timestamp
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-obsidian-600 uppercase">
-                  ID
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-obsidian-50">
-              {decisions.map((d) => (
-                <tr key={d.id} className="hover:bg-obsidian-50/50 transition">
-                  <td className="px-6 py-4">
-                    <p className="text-sm text-obsidian-900 truncate max-w-md">
-                      {d.query}
-                    </p>
-                  </td>
-                  <td className="px-6 py-4 text-sm font-mono">
-                    {d.final_score?.toFixed(3)}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`px-2 py-0.5 rounded text-xs font-medium ${
-                        outcomeStyle[d.outcome] || "bg-gray-100"
-                      }`}
-                    >
-                      {d.outcome}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-xs text-obsidian-500">
-                    {d.created_at ? new Date(d.created_at).toLocaleString() : "—"}
-                  </td>
-                  <td className="px-6 py-4 text-xs font-mono text-obsidian-400">
-                    {d.id.slice(0, 8)}...
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl shadow-sm border border-obsidian-100 p-12 text-center text-obsidian-500">
-          No routing decisions recorded yet.
-        </div>
+    <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6">
+      {/* Summary badges */}
+      {decisions.length > 0 && (
+        <motion.div variants={fadeUp} className="flex items-center gap-3 flex-wrap">
+          <span className="text-xs text-muted-foreground">{decisions.length} total decisions</span>
+          {Object.entries(counts).map(([outcome, count]) => {
+            const cfg = outcomeConfig[outcome] || outcomeConfig.pending;
+            return (
+              <Badge key={outcome} variant={cfg.variant} className="text-[10px] gap-1">
+                {cfg.icon} {outcome}: {count}
+              </Badge>
+            );
+          })}
+        </motion.div>
       )}
-    </div>
+
+      {/* Decision list */}
+      {decisions.length > 0 ? (
+        <motion.div variants={stagger} className="space-y-2">
+          {decisions.map((d, i) => {
+            const cfg = outcomeConfig[d.outcome] || outcomeConfig.pending;
+            return (
+              <motion.div key={d.id} variants={fadeUp}>
+                <Card className="glass glass-hover">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div className="flex-shrink-0">{cfg.icon}</div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-foreground truncate">{d.query}</p>
+                          <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                            <span className="font-mono">{d.id.slice(0, 8)}</span>
+                            <span>{d.created_at ? new Date(d.created_at).toLocaleString() : "—"}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4 ml-4 flex-shrink-0">
+                        <div className="text-right">
+                          <p className="text-sm font-mono text-foreground">{d.final_score?.toFixed(4)}</p>
+                          <p className="text-[10px] text-muted-foreground">score</p>
+                        </div>
+                        <Badge variant={cfg.variant} className="text-[10px] min-w-[70px] justify-center">
+                          {d.outcome}
+                        </Badge>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            );
+          })}
+        </motion.div>
+      ) : (
+        <motion.div variants={fadeUp}>
+          <Card className="glass">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <GitCommitHorizontal className="w-10 h-10 text-muted-foreground/30 mb-4" />
+              <p className="text-sm text-muted-foreground">No routing decisions recorded yet</p>
+              <p className="text-xs text-muted-foreground/60 mt-1">Route queries through the playground to see decisions appear here</p>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+    </motion.div>
   );
 }

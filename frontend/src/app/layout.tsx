@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AppShell } from "@/components/layout/app-shell";
 
 export const metadata: Metadata = {
   title: "Obsidian — AI Control Plane",
@@ -13,45 +14,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen">
-        <nav className="bg-obsidian-950 text-white border-b border-obsidian-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-16">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-obsidian-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">O</span>
-                </div>
-                <span className="text-xl font-bold tracking-tight">
-                  Obsidian
-                </span>
-                <span className="text-xs text-obsidian-400 mt-1">
-                  MCP Control Plane
-                </span>
-              </div>
-              <div className="flex space-x-6 text-sm">
-                <a href="/" className="hover:text-obsidian-300 transition">
-                  Dashboard
-                </a>
-                <a href="/registry" className="hover:text-obsidian-300 transition">
-                  Registry
-                </a>
-                <a href="/route" className="hover:text-obsidian-300 transition">
-                  Route
-                </a>
-                <a href="/policies" className="hover:text-obsidian-300 transition">
-                  Policies
-                </a>
-                <a href="/decisions" className="hover:text-obsidian-300 transition">
-                  Decisions
-                </a>
-              </div>
-            </div>
-          </div>
-        </nav>
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {children}
-        </main>
+    <html lang="en" className="dark">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen overflow-hidden">
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
